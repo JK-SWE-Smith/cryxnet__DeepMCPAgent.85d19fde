@@ -33,43 +33,71 @@ class MCPClientError(RuntimeError):
     """Raised when communicating with the MCP client fails."""
 
 
-def _jsonschema_to_pydantic(schema: dict[str, Any], *, model_name: str = "Args") -> type[BaseModel]:
-    props = (schema or {}).get("properties", {}) or {}
-    required = set((schema or {}).get("required", []) or [])
-
-    # Each value is (annotation, default)
-    def f(n: str, p: dict[str, Any]) -> tuple[type[Any], Any]:
-        t = p.get("type")
-        desc = p.get("description")
-        default = p.get("default")
-        req = n in required
-
-        def default_val() -> Any:
-            return ... if req else default
-
-        if t == "string":
-            return (str, Field(default_val(), description=desc))
-        if t == "integer":
-            return (int, Field(default_val(), description=desc))
-        if t == "number":
-            return (float, Field(default_val(), description=desc))
-        if t == "boolean":
-            return (bool, Field(default_val(), description=desc))
-        if t == "array":
-            return (list, Field(default_val(), description=desc))
-        if t == "object":
-            return (dict, Field(default_val(), description=desc))
-        return (Any, Field(default_val(), description=desc))
-
-    fields: dict[str, tuple[type[Any], Any]] = {
-        n: f(n, spec or {}) for n, spec in props.items()
-    } or {"payload": (dict, Field(None, description="Raw payload"))}
-
-    safe_name = re.sub(r"[^0-9a-zA-Z_]", "_", model_name) or "Args"
-
-    # Hand the kwargs to pydantic as Any to satisfy the stubbed overloads
-    model = create_model(safe_name, **cast(dict[str, Any], fields))
-    return cast(type[BaseModel], model)
+def _jsonschema_to_pydantic(schema: dict[str, Any], *, model_name: str = 'Args') -> type[BaseModel]:
+    """Convert a JSON schema to a Pydantic model."""
+    from typing import Literal
+    
+    def json_schema_type_to_python(field_schema: dict[str, Any], nested_name: str = '') -> Any:
+        """Convert a JSON schema type to a Python type."""
+        json_type = field_schema.get("type")
+        
+        # Handle enum first
+        if "enum" in field_schema:
+            enum_values = field_schema["enum"]
+            return Literal[tuple(enum_values)]  # type: ignore[valid-type]
+        
+        if json_type == "string":
+            return str
+        elif json_type == "integer":
+            return int
+        elif json_type == "number":
+            return float
+        elif json_type == "boolean":
+            return bool
+        elif json_type == "array":
+            items = field_schema.get("items", {})
+            if items:
+                item_type = json_schema_type_to_python(items, nested_name)
+                return list[item_type]
+            return list
+        elif json_type == "object":
+            # Recursively create a nested model for nested objects
+            nested_model_name = nested_name or "NestedObject"
+            return _jsonschema_to_pydantic(field_schema, model_name=nested_model_name)
+        
+        return Any
+    
+    properties = schema.get("properties", {})
+    required = set(schema.get("required", []))
+    
+    field_definitions: dict[str, Any] = {}
+    
+    for field_name, field_schema in properties.items():
+        # Get the Python type for this field
+        field_type = json_schema_type_to_python(field_schema, nested_name=field_name.title())
+        
+        # Get description if available
+        description = field_schema.get("description", "")
+        
+        # Check if field is required
+        is_required = field_name in required
+        
+        # Determine default value
+        if is_required:
+            default = ...
+        else:
+            default = field_schema.get("default", None)
+        
+        # Build field arguments
+        field_args: dict[str, Any] = {}
+        if description:
+            field_args["description"] = description
+        if not is_required or default is not None:
+            field_args["default"] = default
+        
+        field_definitions[field_name] = (field_type, field_args)
+    
+    return create_model(model_name, **field_definitions)
 
 
 class _FastMCPTool(BaseTool):
