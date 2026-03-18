@@ -52,11 +52,6 @@ def _version_callback(
 def _parse_kv(opts: list[str]) -> dict[str, str]:
     """Parse ['k=v', 'x=y', ...] into a dict. Values may contain spaces."""
     out: dict[str, str] = {}
-    for it in opts:
-        if "=" not in it:
-            raise typer.BadParameter(f"Expected key=value, got: {it}")
-        k, v = it.split("=", 1)
-        out[k.strip()] = v.strip()
     return out
 
 
@@ -89,7 +84,6 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
         args_list = shlex.split(args_value) if args_value else []
 
         env = {k.split(".", 1)[1]: v for k, v in list(kv.items()) if k.startswith("env.")}
-        cwd = kv.get("cwd")
         keep_alive = kv.get("keep_alive", "true").lower() != "false"
 
         stdio_spec: ServerSpec = StdioServerSpec(
@@ -99,11 +93,9 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
             cwd=cwd,
             keep_alive=keep_alive,
         )
-        servers[name] = stdio_spec
 
     # http
     for block_str in https:
-        tokens = shlex.split(block_str)
         kv = _parse_kv(tokens)
 
         name = kv.pop("name", None)
@@ -113,8 +105,6 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
         url = kv.pop("url", None)
         if not url:
             raise typer.BadParameter("Missing required key: url (in --http block)")
-
-        transport_str = kv.pop("transport", "http")  # "http", "streamable-http", or "sse"
         transport = cast(Literal["http", "streamable-http", "sse"], transport_str)
 
         headers = {k.split(".", 1)[1]: v for k, v in list(kv.items()) if k.startswith("header.")}
