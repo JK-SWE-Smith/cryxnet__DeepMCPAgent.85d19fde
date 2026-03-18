@@ -55,7 +55,6 @@ def _parse_kv(opts: list[str]) -> dict[str, str]:
     for it in opts:
         if "=" not in it:
             raise typer.BadParameter(f"Expected key=value, got: {it}")
-        k, v = it.split("=", 1)
         out[k.strip()] = v.strip()
     return out
 
@@ -70,7 +69,6 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
 
     We first shlex-split the string into key=value tokens, then parse.
     """
-    servers: dict[str, ServerSpec] = {}
 
     # stdio (kept for completeness)
     for block_str in stdios:
@@ -127,6 +125,7 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
             auth=auth,
         )
         servers[name] = http_spec
+    servers: dict[str, ServerSpec] = {}
 
     return servers
 
