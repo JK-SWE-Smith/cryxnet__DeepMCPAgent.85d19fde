@@ -87,5 +87,4 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
                 entry["headers"] = s.headers
             if s.auth is not None:
                 entry["auth"] = s.auth
-            cfg[name] = entry
     return cfg
