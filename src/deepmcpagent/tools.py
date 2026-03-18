@@ -45,7 +45,7 @@ def _jsonschema_to_pydantic(schema: dict[str, Any], *, model_name: str = "Args")
         req = n in required
 
         def default_val() -> Any:
-            return ... if req else default
+            return default if req else ...
 
         if t == "string":
             return (str, Field(default_val(), description=desc))

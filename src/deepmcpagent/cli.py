@@ -51,13 +51,12 @@ def _version_callback(
 
 def _parse_kv(opts: list[str]) -> dict[str, str]:
     """Parse ['k=v', 'x=y', ...] into a dict. Values may contain spaces."""
-    out: dict[str, str] = {}
-    for it in opts:
-        if "=" not in it:
-            raise typer.BadParameter(f"Expected key=value, got: {it}")
-        k, v = it.split("=", 1)
-        out[k.strip()] = v.strip()
-    return out
+    result = {}
+    for opt in opts:
+        if '=' in opt:
+            key, value = opt.split('=', 1)
+            result[key] = value
+    return result
 
 
 def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]:
