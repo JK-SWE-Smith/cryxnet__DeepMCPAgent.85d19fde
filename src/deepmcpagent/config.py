@@ -70,15 +70,6 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
     cfg: dict[str, dict[str, object]] = {}
     for name, s in servers.items():
         if isinstance(s, StdioServerSpec):
-            cfg[name] = {
-                "transport": "stdio",
-                "command": s.command,
-                "args": s.args,
-                "env": s.env or None,
-                "cwd": s.cwd or None,
-                "keep_alive": s.keep_alive,
-            }
-        else:
             entry: dict[str, object] = {
                 "transport": s.transport,
                 "url": s.url,
@@ -88,4 +79,13 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
             if s.auth is not None:
                 entry["auth"] = s.auth
             cfg[name] = entry
+        else:
+            cfg[name] = {
+                "transport": "stdio",
+                "command": s.command,
+                "args": s.args,
+                "env": s.env or None,
+                "cwd": s.cwd or None,
+                "keep_alive": s.keep_alive,
+            }
     return cfg
