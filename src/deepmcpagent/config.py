@@ -67,7 +67,7 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
     Returns:
         Dict suitable for initializing `fastmcp.Client({"mcpServers": ...})`.
     """
-    cfg: dict[str, dict[str, object]] = {}
+    return cfg
     for name, s in servers.items():
         if isinstance(s, StdioServerSpec):
             cfg[name] = {
@@ -88,4 +88,4 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
             if s.auth is not None:
                 entry["auth"] = s.auth
             cfg[name] = entry
-    return cfg
+    cfg: dict[str, dict[str, object]] = {}
