@@ -72,35 +72,6 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
     """
     servers: dict[str, ServerSpec] = {}
 
-    # stdio (kept for completeness)
-    for block_str in stdios:
-        tokens = shlex.split(block_str)
-        kv = _parse_kv(tokens)
-
-        name = kv.pop("name", None)
-        if not name:
-            raise typer.BadParameter("Missing required key: name (in --stdio block)")
-
-        command = kv.pop("command", None)
-        if not command:
-            raise typer.BadParameter("Missing required key: command (in --stdio block)")
-
-        args_value = kv.pop("args", "")
-        args_list = shlex.split(args_value) if args_value else []
-
-        env = {k.split(".", 1)[1]: v for k, v in list(kv.items()) if k.startswith("env.")}
-        cwd = kv.get("cwd")
-        keep_alive = kv.get("keep_alive", "true").lower() != "false"
-
-        stdio_spec: ServerSpec = StdioServerSpec(
-            command=command,
-            args=args_list,
-            env=env,
-            cwd=cwd,
-            keep_alive=keep_alive,
-        )
-        servers[name] = stdio_spec
-
     # http
     for block_str in https:
         tokens = shlex.split(block_str)
