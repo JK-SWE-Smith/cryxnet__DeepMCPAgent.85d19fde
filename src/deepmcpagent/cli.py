@@ -55,7 +55,6 @@ def _parse_kv(opts: list[str]) -> dict[str, str]:
     for it in opts:
         if "=" not in it:
             raise typer.BadParameter(f"Expected key=value, got: {it}")
-        k, v = it.split("=", 1)
         out[k.strip()] = v.strip()
     return out
 
