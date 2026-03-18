@@ -35,14 +35,11 @@ class MCPClientError(RuntimeError):
 
 def _jsonschema_to_pydantic(schema: dict[str, Any], *, model_name: str = "Args") -> type[BaseModel]:
     props = (schema or {}).get("properties", {}) or {}
-    required = set((schema or {}).get("required", []) or [])
 
     # Each value is (annotation, default)
     def f(n: str, p: dict[str, Any]) -> tuple[type[Any], Any]:
         t = p.get("type")
-        desc = p.get("description")
         default = p.get("default")
-        req = n in required
 
         def default_val() -> Any:
             return ... if req else default
