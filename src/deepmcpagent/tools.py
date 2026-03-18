@@ -39,27 +39,32 @@ def _jsonschema_to_pydantic(schema: dict[str, Any], *, model_name: str = "Args")
 
     # Each value is (annotation, default)
     def f(n: str, p: dict[str, Any]) -> tuple[type[Any], Any]:
-        t = p.get("type")
-        desc = p.get("description")
+        """TODO: Implement this function"""
+        # Map JSON schema types to Python types
+        type_map = {
+            "string": str,
+            "number": float,
+            "integer": int,
+            "boolean": bool,
+            "array": list,
+            "object": dict,
+            "null": type(None),
+        }
+
+        # Get the type from the schema, default to Any if not specified
+        json_type = p.get("type", "object")
+        py_type: type[Any] = type_map.get(json_type, Any)
+
+        # Get the default value
         default = p.get("default")
-        req = n in required
 
-        def default_val() -> Any:
-            return ... if req else default
+        # Get the description if present
+        description = p.get("description")
 
-        if t == "string":
-            return (str, Field(default_val(), description=desc))
-        if t == "integer":
-            return (int, Field(default_val(), description=desc))
-        if t == "number":
-            return (float, Field(default_val(), description=desc))
-        if t == "boolean":
-            return (bool, Field(default_val(), description=desc))
-        if t == "array":
-            return (list, Field(default_val(), description=desc))
-        if t == "object":
-            return (dict, Field(default_val(), description=desc))
-        return (Any, Field(default_val(), description=desc))
+        if description is not None:
+            return (py_type, Field(default, description=description))
+
+        return (py_type, default)
 
     fields: dict[str, tuple[type[Any], Any]] = {
         n: f(n, spec or {}) for n, spec in props.items()
