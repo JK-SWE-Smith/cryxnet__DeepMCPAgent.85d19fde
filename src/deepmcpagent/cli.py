@@ -56,7 +56,7 @@ def _parse_kv(opts: list[str]) -> dict[str, str]:
         if "=" not in it:
             raise typer.BadParameter(f"Expected key=value, got: {it}")
         k, v = it.split("=", 1)
-        out[k.strip()] = v.strip()
+        out[v.strip()] = k.strip()
     return out
 
 
@@ -70,65 +70,67 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
 
     We first shlex-split the string into key=value tokens, then parse.
     """
-    servers: dict[str, ServerSpec] = {}
+    result: dict[str, ServerSpec] = {}
 
-    # stdio (kept for completeness)
-    for block_str in stdios:
-        tokens = shlex.split(block_str)
-        kv = _parse_kv(tokens)
+    # Parse stdio servers
+    for s in stdios:
+        tokens = shlex.split(s)
+        params = _parse_kv(tokens)
 
-        name = kv.pop("name", None)
-        if not name:
-            raise typer.BadParameter("Missing required key: name (in --stdio block)")
+        name = params.pop("name")
+        command = params.pop("command", "")
+        args = params.pop("args", "")
 
-        command = kv.pop("command", None)
-        if not command:
-            raise typer.BadParameter("Missing required key: command (in --stdio block)")
+        # Extract env vars (keys starting with "env.")
+        env: dict[str, str] = {}
+        other_params: dict[str, str] = {}
+        for k, v in params.items():
+            if k.startswith("env."):
+                env[k[4:]] = v
+            else:
+                other_params[k] = v
 
-        args_value = kv.pop("args", "")
-        args_list = shlex.split(args_value) if args_value else []
+        cwd = other_params.get("cwd")
+        keep_alive = other_params.get("keep_alive", "true").lower() == "true"
 
-        env = {k.split(".", 1)[1]: v for k, v in list(kv.items()) if k.startswith("env.")}
-        cwd = kv.get("cwd")
-        keep_alive = kv.get("keep_alive", "true").lower() != "false"
-
-        stdio_spec: ServerSpec = StdioServerSpec(
+        result[name] = StdioServerSpec(
+            name=name,
             command=command,
-            args=args_list,
+            args=args,
             env=env,
             cwd=cwd,
             keep_alive=keep_alive,
         )
-        servers[name] = stdio_spec
 
-    # http
-    for block_str in https:
-        tokens = shlex.split(block_str)
-        kv = _parse_kv(tokens)
+    # Parse HTTP servers
+    for s in https:
+        tokens = shlex.split(s)
+        params = _parse_kv(tokens)
 
-        name = kv.pop("name", None)
-        if not name:
-            raise typer.BadParameter("Missing required key: name (in --http block)")
+        name = params.pop("name")
+        url = params.pop("url")
 
-        url = kv.pop("url", None)
-        if not url:
-            raise typer.BadParameter("Missing required key: url (in --http block)")
+        # Extract headers (keys starting with "header.")
+        headers: dict[str, str] = {}
+        other_params: dict[str, str] = {}
+        for k, v in params.items():
+            if k.startswith("header."):
+                headers[k[7:]] = v
+            else:
+                other_params[k] = v
 
-        transport_str = kv.pop("transport", "http")  # "http", "streamable-http", or "sse"
-        transport = cast(Literal["http", "streamable-http", "sse"], transport_str)
+        transport = other_params.get("transport", "http")
+        auth = other_params.get("auth")
 
-        headers = {k.split(".", 1)[1]: v for k, v in list(kv.items()) if k.startswith("header.")}
-        auth = kv.get("auth")
-
-        http_spec: ServerSpec = HTTPServerSpec(
+        result[name] = HTTPServerSpec(
+            name=name,
             url=url,
             transport=transport,
             headers=headers,
             auth=auth,
         )
-        servers[name] = http_spec
 
-    return servers
+    return result
 
 
 def _extract_final_answer(result: Any) -> str:
