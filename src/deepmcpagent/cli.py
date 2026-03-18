@@ -70,7 +70,6 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
 
     We first shlex-split the string into key=value tokens, then parse.
     """
-    servers: dict[str, ServerSpec] = {}
 
     # stdio (kept for completeness)
     for block_str in stdios:
@@ -127,6 +126,7 @@ def _merge_servers(stdios: list[str], https: list[str]) -> dict[str, ServerSpec]
             auth=auth,
         )
         servers[name] = http_spec
+    servers: dict[str, ServerSpec] = {}
 
     return servers
 
