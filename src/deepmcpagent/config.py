@@ -58,7 +58,8 @@ ServerSpec = StdioServerSpec | HTTPServerSpec
 """Union of supported server specifications."""
 
 
-def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[str, object]]:
+def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) ->dict[str,
+    dict[str, object]]:
     """Convert programmatic server specs to the FastMCP configuration dict.
 
     Args:
@@ -67,25 +68,24 @@ def servers_to_mcp_config(servers: Mapping[str, ServerSpec]) -> dict[str, dict[s
     Returns:
         Dict suitable for initializing `fastmcp.Client({"mcpServers": ...})`.
     """
-    cfg: dict[str, dict[str, object]] = {}
-    for name, s in servers.items():
-        if isinstance(s, StdioServerSpec):
-            cfg[name] = {
-                "transport": "stdio",
-                "command": s.command,
-                "args": s.args,
-                "env": s.env or None,
-                "cwd": s.cwd or None,
-                "keep_alive": s.keep_alive,
+    result: dict[str, dict[str, object]] = {}
+    for name, spec in servers.items():
+        if isinstance(spec, StdioServerSpec):
+            server_config: dict[str, object] = {
+                "command": spec.command,
+                "args": spec.args,
+                "env": spec.env,
             }
-        else:
-            entry: dict[str, object] = {
-                "transport": s.transport,
-                "url": s.url,
+            if spec.cwd is not None:
+                server_config["cwd"] = spec.cwd
+            result[name] = server_config
+        elif isinstance(spec, HTTPServerSpec):
+            server_config: dict[str, object] = {
+                "url": spec.url,
+                "transport": spec.transport,
+                "headers": spec.headers,
             }
-            if s.headers:
-                entry["headers"] = s.headers
-            if s.auth is not None:
-                entry["auth"] = s.auth
-            cfg[name] = entry
-    return cfg
+            if spec.auth is not None:
+                server_config["auth"] = spec.auth
+            result[name] = server_config
+    return result
